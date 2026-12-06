@@ -15,6 +15,9 @@ class LedgerStore(private val file: File) {
         val learnedRules: Map<String, Category> = emptyMap(),
         val monthlyBudget: Double = 0.0,
         val lastInboxImport: Long = 0L,
+        val hideAmounts: Boolean = false,
+        val ziidiBalance: Double? = null,
+        val ziidiBalanceAt: Long = 0L,
     )
 
     fun load(): Snapshot {
@@ -30,6 +33,9 @@ class LedgerStore(private val file: File) {
                     .toMap(),
                 monthlyBudget = root.optDouble("monthlyBudget", 0.0),
                 lastInboxImport = root.optLong("lastInboxImport", 0L),
+                hideAmounts = root.optBoolean("hideAmounts", false),
+                ziidiBalance = if (root.has("ziidiBalance") && !root.isNull("ziidiBalance")) root.getDouble("ziidiBalance") else null,
+                ziidiBalanceAt = root.optLong("ziidiBalanceAt", 0L),
             )
         }.getOrElse { Snapshot() }
     }
@@ -41,6 +47,9 @@ class LedgerStore(private val file: File) {
             .put("rules", JSONObject().apply { s.learnedRules.forEach { (k, v) -> put(k, v.name) } })
             .put("monthlyBudget", s.monthlyBudget)
             .put("lastInboxImport", s.lastInboxImport)
+            .put("hideAmounts", s.hideAmounts)
+            .put("ziidiBalance", s.ziidiBalance)
+            .put("ziidiBalanceAt", s.ziidiBalanceAt)
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(root.toString())
         tmp.renameTo(file)

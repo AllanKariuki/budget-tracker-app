@@ -46,6 +46,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(tx: Transaction) = repo.delete(tx.id)
     fun setNote(tx: Transaction, note: String) = repo.setNote(tx.id, note)
     fun setBudget(amount: Double) = repo.setMonthlyBudget(amount)
+    fun toggleHideAmounts() = repo.setHideAmounts(!ledger.value.hideAmounts)
     fun addManual(amount: Double, direction: Direction, category: Category, label: String) =
         repo.addManual(amount, direction, category, label, System.currentTimeMillis())
 

@@ -113,4 +113,10 @@ class SmsParserTest {
         val p = mpesa("TK30AAA1BB Confirmed. Ksh500.00 sent to ELIZABETH ANYANGO 0711111111 on 2/11/26 at 1:00 PM. New M-PESA balance is Ksh730.00. Transaction cost, Ksh7.00.")
         assertEquals(Category.FAMILY, Categorizer.categorize(p, emptyMap()).category)
     }
+
+    @Test fun ziidiBalance() {
+        assertEquals(5200.0, SmsParser.ziidiBalance("TL1ABC2DEF Confirmed. Ksh1,000.00 invested in Ziidi MMF on 3/12/26. Your Ziidi balance is Ksh5,200.00. New M-PESA balance is Ksh800.00.")!!, 0.0)
+        assertEquals(12500.5, SmsParser.ziidiBalance("Your balance in Ziidi MMF is KES 12,500.50 as at 01/12/2026.")!!, 0.0)
+        assertNull(SmsParser.ziidiBalance("TK21ABC3DE Confirmed. Ksh1,500.00 sent to JOHN DOE on 2/11/26. New M-PESA balance is Ksh3,200.50."))
+    }
 }
