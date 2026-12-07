@@ -28,12 +28,33 @@ import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
+import com.allankariuki.budgettracker.ui.ChartRange
+import com.allankariuki.budgettracker.ui.series
+import java.util.TimeZone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,17 +90,30 @@ fun HomeScreen(
     onEditBudget: () -> Unit,
     onToggleHide: () -> Unit,
     onSync: () -> Unit,
+    themeMode: String,
+    onCycleTheme: () -> Unit,
 ) {
     val c = BT.colors
     val txs = ledger.transactions
     val month = remember(txs) { Insights.inRange(txs, monthStart(0), monthStart(1)) }
     val spent = remember(month) { Insights.spent(month) }
     val earned = remember(month) { Insights.earned(month) }
-    val week = remember(txs) { Insights.last7Days(txs) }
+    var range by rememberSaveable { mutableStateOf(ChartRange.WEEK) }
+    var offset by rememberSaveable { mutableIntStateOf(0) }
+    var customFrom by rememberSaveable { mutableLongStateOf(0L) }
+    var customTo by rememberSaveable { mutableLongStateOf(0L) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
+    val hourKey = now / 3_600_000 // highlight granularity is an hour
+    val series = remember(txs, range, offset, customFrom, customTo, hourKey) { Insights.series(txs, range, offset, customFrom, customTo, now = now) }
     val balance = remember(txs) { Insights.latestBalance(txs) }
     val pending = remember(txs) { txs.count { it.needsReview } }
     val hide = ledger.hideAmounts
     fun mask(s: String) = if (hide) "••••" else s
+
+    if (picking) RangePickerDialog(onDismiss = { picking = false }) { f, t ->
+        customFrom = f; customTo = t; range = ChartRange.CUSTOM; picking = false
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 12.dp, bottom = contentPadding.calculateBottomPadding() + 110.dp),
@@ -91,6 +125,13 @@ fun HomeScreen(
                     Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
                     Text("Your money", style = MaterialTheme.typography.displaySmall, color = c.ink)
                 }
+                val (themeIcon, themeName) = when (themeMode) {
+                    "light" -> Icons.Rounded.LightMode to "Light"
+                    "dark" -> Icons.Rounded.DarkMode to "Dark"
+                    else -> Icons.Rounded.BrightnessAuto to "System"
+                }
+                RoundIcon(themeIcon, "Theme: $themeName", c.surface, c.ink, onCycleTheme)
+                Spacer(Modifier.width(8.dp))
                 RoundIcon(Icons.Rounded.Sync, "Sync messages", c.surface, c.ink, onSync, spinning = importing)
                 Spacer(Modifier.width(8.dp))
                 RoundIcon(Icons.Rounded.Add, "Add transaction", c.accent, c.onAccent, onAdd)
@@ -167,13 +208,41 @@ fun HomeScreen(
             Card {
                 Column(Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("This week", style = MaterialTheme.typography.titleLarge, color = c.ink, modifier = Modifier.weight(1f))
-                        Text(formatKsh(week.first.sum()), style = MaterialTheme.typography.titleMedium, color = c.inkMuted)
+                        Column(Modifier.weight(1f)) {
+                            Text(series.title, style = MaterialTheme.typography.titleLarge, color = c.ink)
+                            Text("Spent", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                        }
+                        Text(mask(formatKsh(series.values.sum())), style = MaterialTheme.typography.titleMedium, color = c.inkMuted)
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth().clip(BT.chipShape).background(c.surfaceAlt).padding(4.dp)) {
+                        ChartRange.entries.forEach { r ->
+                            val sel = r == range
+                            Box(
+                                Modifier.weight(1f).clip(BT.chipShape).background(if (sel) c.ink else Color.Transparent)
+                                    .clickable { if (r == ChartRange.CUSTOM) picking = true else { range = r; offset = 0 } }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(r.label, style = MaterialTheme.typography.labelMedium, color = if (sel) c.surface else c.inkMuted, maxLines = 1) }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (range == ChartRange.CUSTOM) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(series.title, style = MaterialTheme.typography.labelLarge, color = c.inkMuted, modifier = Modifier.weight(1f))
+                            Text("Edit", style = MaterialTheme.typography.labelLarge, color = c.ink, modifier = Modifier.clip(BT.chipShape).clickable { picking = true }.padding(8.dp))
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NavArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous", true) { offset-- }
+                            Text(series.title, style = MaterialTheme.typography.labelLarge, color = c.inkMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                            NavArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next", offset < 0) { offset++ }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     BarChart(
-                        values = week.first, labels = week.second, highlight = 6,
-                        modifier = Modifier.fillMaxWidth().height(140.dp),
+                        values = series.values, labels = series.labels, highlight = series.highlight,
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
                         barColor = c.surfaceAlt, accent = c.ink, labelColor = c.inkMuted,
                     )
                 }
@@ -193,6 +262,37 @@ fun HomeScreen(
             items(txs.take(8), key = { it.id }) { tx -> TransactionRow(tx) { onOpenTx(tx) } }
         }
     }
+}
+
+@Composable
+private fun NavArrow(icon: ImageVector, desc: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = BT.colors
+    Box(Modifier.size(32.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, desc, tint = if (enabled) c.ink else c.inkMuted.copy(alpha = 0.3f))
+    }
+}
+
+/** DateRangePicker returns UTC midnights; map the calendar date back to local midnight. */
+private fun utcToLocalDay(utc: Long): Long {
+    val u = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
+    return Calendar.getInstance().apply {
+        clear(); set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RangePickerDialog(onDismiss: () -> Unit, onPick: (Long, Long) -> Unit) {
+    val state = rememberDateRangePickerState()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            val from = state.selectedStartDateMillis
+            val to = state.selectedEndDateMillis
+            TextButton(onClick = { if (from != null && to != null) onPick(utcToLocalDay(from), utcToLocalDay(to)) }, enabled = from != null && to != null) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) { DateRangePicker(state, Modifier.height(500.dp)) }
 }
 
 @Composable
