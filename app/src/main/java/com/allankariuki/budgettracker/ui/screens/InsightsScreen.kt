@@ -1,5 +1,6 @@
 package com.allankariuki.budgettracker.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,19 +17,29 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.allankariuki.budgettracker.data.Transaction
+import com.allankariuki.budgettracker.export.CsvExport
+import com.allankariuki.budgettracker.export.exportFile
+import com.allankariuki.budgettracker.export.shareFile
+import com.allankariuki.budgettracker.export.writePdf
 import com.allankariuki.budgettracker.ui.Insights
 import com.allankariuki.budgettracker.ui.components.Card
 import com.allankariuki.budgettracker.ui.components.CategoryBadge
@@ -39,6 +50,12 @@ import com.allankariuki.budgettracker.ui.formatKsh
 import com.allankariuki.budgettracker.ui.monthLabel
 import com.allankariuki.budgettracker.ui.monthStart
 import com.allankariuki.budgettracker.ui.theme.BT
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun InsightsScreen(txs: List<Transaction>, contentPadding: PaddingValues) {
@@ -51,12 +68,51 @@ fun InsightsScreen(txs: List<Transaction>, contentPadding: PaddingValues) {
     val prevSpent = remember(prev) { Insights.spent(prev) }
     val earned = remember(month) { Insights.earned(month) }
     val top = remember(month) { Insights.topCounterparties(month) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+
+    fun export(pdf: Boolean) {
+        exporting = false
+        val label = monthLabel(offset)
+        val stamp = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(monthStart(offset)))
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    exportFile(context, "budget-$stamp.${if (pdf) "pdf" else "csv"}").also {
+                        if (pdf) writePdf(it, month, "Statement — $label") else it.writeText(CsvExport.build(month))
+                    }
+                }.getOrNull()
+            }
+            if (file == null) Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+            else shareFile(context, file, if (pdf) "application/pdf" else "text/csv")
+        }
+    }
+    if (exporting) AlertDialog(
+        onDismissRequest = { exporting = false },
+        title = { Text("Export ${monthLabel(offset)}") },
+        text = {
+            Column {
+                TextButton({ export(false) }) { Text("Spreadsheet (CSV)") }
+                TextButton({ export(true) }) { Text("PDF statement") }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton({ exporting = false }) { Text("Cancel") } },
+    )
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 12.dp, bottom = contentPadding.calculateBottomPadding() + 110.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Text("Insights", style = MaterialTheme.typography.displaySmall, color = c.ink) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Insights", style = MaterialTheme.typography.displaySmall, color = c.ink, modifier = Modifier.weight(1f))
+                RoundIcon(Icons.Rounded.IosShare, "Export month", c.surface, c.ink, {
+                    if (month.isEmpty()) Toast.makeText(context, "No transactions in ${monthLabel(offset)}", Toast.LENGTH_SHORT).show() else exporting = true
+                })
+            }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month", c.surface, c.ink, { offset-- })
