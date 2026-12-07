@@ -14,3 +14,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Home "This week" card replaced by the range spending chart.
+
+### Fixed
+- Hiding amounts now also hides the monthly budget figure.
+- Ziidi balance is only read from M-PESA/Ziidi senders and no longer mistakes the M-PESA balance for it.
+- Incoming SMS are saved before the receiver returns, so a transaction is not lost if Android kills the app right after.
+- Each export writes a new file, so a later export never changes a file already shared; exports older than a day are cleaned up.
+- PDF statements show each transaction's fee, and large amounts shrink to fit their column.
+- CSV keeps amounts with more than two decimals exactly as stored.

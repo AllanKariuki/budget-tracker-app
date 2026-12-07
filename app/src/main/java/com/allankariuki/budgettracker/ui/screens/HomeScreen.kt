@@ -318,7 +318,7 @@ private fun BudgetBar(spent: Double, budget: Double, hide: Boolean, onEdit: () -
                 },
                 style = MaterialTheme.typography.labelMedium, color = if (over) c.expense else c.heroFg, modifier = Modifier.weight(1f),
             )
-            Text("of ${formatCompact(budget)} budget", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
+            Text(if (hide) "of •••• budget" else "of ${formatCompact(budget)} budget", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
         }
     }
 }

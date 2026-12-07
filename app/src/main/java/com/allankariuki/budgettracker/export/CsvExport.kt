@@ -2,6 +2,7 @@ package com.allankariuki.budgettracker.export
 
 import com.allankariuki.budgettracker.data.Direction
 import com.allankariuki.budgettracker.data.Transaction
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,7 +20,7 @@ object CsvExport {
         return field(if (v.isNotEmpty() && v[0] in "=+-@\t") "'$v" else v)
     }
 
-    private fun num(d: Double) = String.format(Locale.US, "%.2f", d)
+    private fun num(d: Double) = BigDecimal.valueOf(d).let { it.setScale(maxOf(2, it.stripTrailingZeros().scale())) }.toPlainString()
 
     fun build(txs: List<Transaction>): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)

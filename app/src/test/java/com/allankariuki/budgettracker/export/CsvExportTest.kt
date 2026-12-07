@@ -11,8 +11,8 @@ import org.junit.Test
 
 class CsvExportTest {
 
-    private fun tx(who: String = "SHOP", ts: Long = 1_000_000L, bal: Double? = 10.0, note: String? = null) = Transaction(
-        id = "i$ts", reference = "R$ts", amount = 5.0, direction = Direction.OUT, channel = Channel.BUY_GOODS,
+    private fun tx(who: String = "SHOP", ts: Long = 1_000_000L, bal: Double? = 10.0, note: String? = null, amt: Double = 5.0) = Transaction(
+        id = "i$ts", reference = "R$ts", amount = amt, direction = Direction.OUT, channel = Channel.BUY_GOODS,
         counterparty = who, balanceAfter = bal, category = Category.FOOD, confidence = 1f, needsReview = false,
         source = Source.MPESA, timestamp = ts, sender = "MPESA", rawMessage = "", note = note,
     )
@@ -38,5 +38,10 @@ class CsvExportTest {
     @Test fun oldestFirst() {
         val l = lines(listOf(tx("NEW", 2_000_000_000L), tx("OLD", 1_000_000L)))
         assertTrue(l[1].contains("OLD") && l[2].contains("NEW"))
+    }
+
+    @Test fun keepsPrecision() {
+        assertTrue(lines(listOf(tx(amt = 1.999)))[1].contains(",Out,1.999,"))
+        assertTrue(lines(listOf(tx(amt = 1500.0)))[1].contains(",Out,1500.00,"))
     }
 }

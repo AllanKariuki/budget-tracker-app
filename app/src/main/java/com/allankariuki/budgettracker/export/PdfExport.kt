@@ -2,6 +2,7 @@ package com.allankariuki.budgettracker.export
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -11,6 +12,7 @@ import com.allankariuki.budgettracker.data.Transaction
 import com.allankariuki.budgettracker.ui.Insights
 import com.allankariuki.budgettracker.ui.formatKsh
 import java.io.File
+import java.util.concurrent.TimeUnit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,17 +54,10 @@ fun writePdf(file: File, txs: List<Transaction>, title: String) {
             while (n > 0 && p.measureText(s.take(n) + "…") > width) n--
             return s.take(n) + "…"
         }
-        // Column x offsets: Date, Description, Category, In, Out (In/Out right-aligned at their offsets).
-        val xDesc = M + 70f; val xCat = M + 230f; val xIn = M + 410f; val xOut = W - M
-        fun row(date: String, desc: String, cat: String, inn: String, out: String, p: Paint) {
-            if (y + 15f > H - M) { newPage(); header(page, bold, xDesc, xCat, xIn, xOut, y).also { y += 15f } }
-            val c = page.canvas
-            c.drawText(date, M, y, p)
-            c.drawText(clip(desc, p, xCat - xDesc - 6), xDesc, y, p)
-            c.drawText(clip(cat, p, xIn - 70f - xCat - 6), xCat, y, p)
-            c.drawText(inn, xIn - p.measureText(inn), y, p)
-            c.drawText(out, xOut - p.measureText(out), y, p)
-            y += 15f
+        fun row(vararg cells: String, p: Paint = plain) = cells.forEachIndexed { i, t -> cell(page.canvas, t, i, y, p, ::clip) }
+        fun tableRow(p: Paint, vararg cells: String) {
+            if (y + 15f > H - M) { newPage(); row("Date", "Description", "Category", "Fee", "In", "Out", p = bold); y += 15f }
+            row(*cells, p = p); y += 15f
         }
 
         newPage()
@@ -77,11 +72,12 @@ fun writePdf(file: File, txs: List<Transaction>, title: String) {
         y += 14f
         line("Transactions", bold, 18f)
         if (y + 30f > H - M) newPage()
-        header(page, bold, xDesc, xCat, xIn, xOut, y); y += 15f
+        row("Date", "Description", "Category", "Fee", "In", "Out", p = bold); y += 15f
         sorted.forEach { t ->
             val amt = formatKsh(t.amount, true)
             val isIn = t.direction == Direction.IN
-            row(day.format(Date(t.timestamp)), t.counterparty, t.category.label, if (isIn) amt else "", if (isIn) "" else amt, plain)
+            tableRow(plain, day.format(Date(t.timestamp)), t.counterparty, t.category.label,
+                if (t.fee > 0) formatKsh(t.fee, true) else "", if (isIn) amt else "", if (isIn) "" else amt)
         }
         finish()
         file.outputStream().use { doc.writeTo(it) }
@@ -90,12 +86,17 @@ fun writePdf(file: File, txs: List<Transaction>, title: String) {
     }
 }
 
-private fun header(page: PdfDocument.Page, p: Paint, xDesc: Float, xCat: Float, xIn: Float, xOut: Float, y: Float) {
-    val c = page.canvas
-    c.drawText("Date", M, y, p); c.drawText("Description", xDesc, y, p); c.drawText("Category", xCat, y, p)
-    c.drawText("In", xIn - p.measureText("In"), y, p); c.drawText("Out", xOut - p.measureText("Out"), y, p)
-}
+// Table columns (Date, Description, Category, Fee, In, Out): widths + 4pt gaps fit the 515pt content width.
+private val COL_W = floatArrayOf(58f, 120f, 85f, 60f, 80f, 80f)
+private fun colX(i: Int) = M + (0 until i).sumOf { COL_W[it] + 4.0 }.toFloat()
 
+/** Draws one cell: text columns clip with an ellipsis, amount columns (3+) right-align and shrink to fit (min 6pt). */
+private fun cell(c: Canvas, text: String, i: Int, y: Float, p: Paint, clip: (String, Paint, Float) -> String) {
+    val w = COL_W[i]; val x = colX(i)
+    if (i < 3) { c.drawText(clip(text, p, w), x, y, p); return }
+    val q = Paint(p).apply { while (textSize > 6f && measureText(text) > w) textSize -= 0.5f }
+    c.drawText(clip(text, q, w), x + w - minOf(q.measureText(text), w), y, q)
+}
 /** Opens the share sheet for [file] via the app's FileProvider. */
 fun shareFile(context: Context, file: File, mime: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -107,5 +108,12 @@ fun shareFile(context: Context, file: File, mime: String) {
     context.startActivity(Intent.createChooser(send, "Export"))
 }
 
-/** Export dir in the cache, matching the FileProvider path. */
-fun exportFile(context: Context, name: String): File = File(context.cacheDir, "exports").apply { mkdirs() }.let { File(it, name) }
+/** Export dir in the cache (matches the FileProvider path); every call returns a fresh timestamped file, and files older than 24h are purged. */
+fun exportFile(context: Context, name: String): File {
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val cutoff = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(24)
+    runCatching { dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() } }
+    val dot = name.lastIndexOf('.').let { if (it < 0) name.length else it }
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
+    return File(dir, "${name.take(dot)}-$stamp${name.substring(dot)}")
+}
