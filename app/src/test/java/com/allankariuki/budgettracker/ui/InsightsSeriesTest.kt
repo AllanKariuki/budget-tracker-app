@@ -8,6 +8,7 @@ import com.allankariuki.budgettracker.data.Transaction
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Calendar
+import java.util.TimeZone
 
 class InsightsSeriesTest {
 
@@ -55,5 +56,30 @@ class InsightsSeriesTest {
         val long = Insights.series(emptyList(), ChartRange.CUSTOM, 0, at(2026, 10, 1), at(2026, 12, 29), now)
         assertEquals(3, long.values.size)
         assertEquals(2, long.highlight)
+    }
+
+    @Test fun dayBucketsFollowDst() {
+        val orig = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+            assertEquals(23, Insights.series(emptyList(), ChartRange.DAY, 0, now = at(2026, 3, 8)).values.size)
+            val fall = Insights.series(emptyList(), ChartRange.DAY, 0, now = at(2026, 11, 1))
+            assertEquals(25, fall.values.size)
+            assertEquals(1, fall.labels.count { it == "12a" })
+        } finally { TimeZone.setDefault(orig) }
+    }
+
+    @Test fun customVeryLongIsYearly() {
+        val s = Insights.series(emptyList(), ChartRange.CUSTOM, 0, at(2023, 6, 1), at(2026, 12, 1), now)
+        assertEquals(4, s.values.size)
+        assertEquals(listOf("'23", "'24", "'25", "'26"), s.labels)
+    }
+
+    @Test fun customOnePassMatchesSpent() {
+        val txs = listOf(at(2023, 6, 1), at(2024, 1, 1, 0), at(2025, 7, 7), at(2026, 12, 1)).mapIndexed { i, t -> tx(t, 10.0 + i).copy(fee = 1.0) }
+        for ((f, t) in listOf(at(2023, 6, 1) to at(2026, 12, 1), at(2026, 10, 1) to at(2026, 12, 29))) {
+            val s = Insights.series(txs, ChartRange.CUSTOM, 0, f, t, now)
+            assertEquals(Insights.spent(Insights.inRange(txs, s.from, s.to)), s.values.sum(), 1e-9)
+        }
     }
 }

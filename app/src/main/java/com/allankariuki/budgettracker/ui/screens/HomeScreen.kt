@@ -52,7 +52,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,7 +103,9 @@ fun HomeScreen(
     var customFrom by rememberSaveable { mutableLongStateOf(0L) }
     var customTo by rememberSaveable { mutableLongStateOf(0L) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val series = remember(txs, range, offset, customFrom, customTo) { Insights.series(txs, range, offset, customFrom, customTo) }
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
+    val hourKey = now / 3_600_000 // highlight granularity is an hour
+    val series = remember(txs, range, offset, customFrom, customTo, hourKey) { Insights.series(txs, range, offset, customFrom, customTo, now = now) }
     val balance = remember(txs) { Insights.latestBalance(txs) }
     val pending = remember(txs) { txs.count { it.needsReview } }
     val hide = ledger.hideAmounts

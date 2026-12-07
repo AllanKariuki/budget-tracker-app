@@ -54,8 +54,13 @@ fun Insights.series(
     when (range) {
         ChartRange.DAY -> {
             val d = step(today, Calendar.DAY_OF_YEAR, offset)
-            bounds = (0..24).map { h -> cal(d).apply { set(Calendar.HOUR_OF_DAY, h) }.timeInMillis } // 24 rolls to next midnight
-            labels = (0 until 24).map { mapOf(0 to "12a", 6 to "6a", 12 to "12p", 18 to "6p")[it] ?: "" }
+            val next = step(d, Calendar.DAY_OF_YEAR, 1)
+            bounds = generateSequence(d) { step(it, Calendar.HOUR_OF_DAY, 1) }.takeWhile { it < next }.toList() + next // 23/24/25 buckets across DST
+            val seen = mutableSetOf<Int>()
+            labels = (0 until bounds.size - 1).map {
+                val h = cal(bounds[it]).get(Calendar.HOUR_OF_DAY)
+                if (seen.add(h)) mapOf(0 to "12a", 6 to "6a", 12 to "12p", 18 to "6p")[h] ?: "" else ""
+            }
             title = when (offset) { 0 -> "Today"; -1 -> "Yesterday"; else -> fmt("EEE, d MMM", d) }
         }
         ChartRange.WEEK -> {
@@ -81,20 +86,33 @@ fun Insights.series(
             val from = dayKey(customFrom)
             val last = maxOf(dayKey(customTo), from)
             val end = step(last, Calendar.DAY_OF_YEAR, 1)
-            val days = generateSequence(from) { step(it, Calendar.DAY_OF_YEAR, 1) }.takeWhile { it < end }.toList()
+            val days = generateSequence(from) { step(it, Calendar.DAY_OF_YEAR, 1) }.take(32).takeWhile { it < end }.toList()
+            val f = cal(from); val l = cal(last)
+            val months = (l.get(Calendar.YEAR) - f.get(Calendar.YEAR)) * 12 + l.get(Calendar.MONTH) - f.get(Calendar.MONTH) + 1
             if (days.size <= 31) {
                 bounds = days + end
                 labels = days.indices.map { if (it % 7 == 0) fmt("d", days[it]) else "" }
-            } else {
+            } else if (months <= 24) {
                 val first = cal(from).apply { set(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
                 val starts = generateSequence(step(first, Calendar.MONTH, 1)) { step(it, Calendar.MONTH, 1) }.takeWhile { it < end }.toList()
                 bounds = listOf(from) + starts + end
                 labels = (0 until bounds.size - 1).map { fmt("MMM", bounds[it]).take(1) }
+            } else {
+                val jan = cal(from).apply { set(Calendar.MONTH, 0); set(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+                val starts = generateSequence(step(jan, Calendar.YEAR, 1)) { step(it, Calendar.YEAR, 1) }.takeWhile { it < end }.toList()
+                bounds = listOf(from) + starts + end
+                labels = (0 until bounds.size - 1).map { "'" + fmt("yy", bounds[it]) }
             }
             title = "${fmt("d MMM", from)} – ${fmt("d MMM yyyy", last)}"
         }
     }
-    val values = (0 until bounds.size - 1).map { spent(inRange(txs, bounds[it], bounds[it + 1])) }
+    val sums = DoubleArray(bounds.size - 1)
+    for (t in txs) {
+        if (t.direction != Direction.OUT || t.timestamp < bounds.first() || t.timestamp >= bounds.last()) continue
+        val i = bounds.binarySearch(t.timestamp).let { if (it >= 0) it else -it - 2 }
+        sums[i] += t.amount + t.fee
+    }
+    val values = sums.toList()
     val hi = if (now >= bounds.first() && now < bounds.last()) bounds.indexOfLast { it <= now } else -1
     return Series(values, labels, hi, title, bounds.first(), bounds.last())
 }

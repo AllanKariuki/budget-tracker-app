@@ -22,3 +22,4 @@ All notable changes to this project are documented here. The format follows [Kee
 - Each export writes a new file, so a later export never changes a file already shared; exports older than a day are cleaned up.
 - PDF statements show each transaction's fee, and large amounts shrink to fit their column.
 - CSV keeps amounts with more than two decimals exactly as stored.
+- Home chart moves to the new day/hour when left open, builds hourly bars from real clock hours on daylight-saving days, and shows yearly bars for custom ranges over two years.
