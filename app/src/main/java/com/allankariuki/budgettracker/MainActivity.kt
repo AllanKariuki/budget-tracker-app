@@ -4,15 +4,18 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,12 +81,28 @@ class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
     private var deepLink by mutableStateOf<String?>(null)
+    private var theme by mutableStateOf("system")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         deepLink = intent?.getStringExtra(Notifications.EXTRA_OPEN)
-        setContent { BudgetTheme { App(vm, deepLink) { deepLink = null } } }
+        theme = getSharedPreferences("app", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
+        setContent {
+            val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                )
+            }
+            BudgetTheme(dark = dark) {
+                App(vm, deepLink, { deepLink = null }, theme) {
+                    theme = when (theme) { "system" -> "light"; "light" -> "dark"; else -> "system" }
+                    getSharedPreferences("app", Context.MODE_PRIVATE).edit().putString("theme", theme).apply()
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -109,7 +128,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> Unit) {
+private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> Unit, themeMode: String, onCycleTheme: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("app", Context.MODE_PRIVATE) }
     var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false) || hasSms(context)) }
@@ -172,6 +191,8 @@ private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> U
                     onAdd = { showAdd = true },
                     onEditBudget = { showBudget = true },
                     onToggleHide = vm::toggleHideAmounts,
+                    themeMode = themeMode,
+                    onCycleTheme = onCycleTheme,
                     onSync = {
                         if (hasSms(context)) vm.importInbox()
                         else permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
