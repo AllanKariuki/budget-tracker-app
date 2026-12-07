@@ -171,6 +171,7 @@ private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> U
                     onReview = { nav.navigateTab(Tab.REVIEW.route) },
                     onAdd = { showAdd = true },
                     onEditBudget = { showBudget = true },
+                    onToggleHide = vm::toggleHideAmounts,
                     onSync = {
                         if (hasSms(context)) vm.importInbox()
                         else permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))

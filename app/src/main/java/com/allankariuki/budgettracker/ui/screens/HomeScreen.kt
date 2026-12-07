@@ -24,7 +24,10 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +49,9 @@ import com.allankariuki.budgettracker.ui.components.Card
 import com.allankariuki.budgettracker.ui.components.SectionHeader
 import com.allankariuki.budgettracker.ui.components.TransactionRow
 import com.allankariuki.budgettracker.ui.formatCompact
+import com.allankariuki.budgettracker.ui.formatDayHeader
 import com.allankariuki.budgettracker.ui.formatKsh
+import com.allankariuki.budgettracker.ui.formatTime
 import com.allankariuki.budgettracker.ui.monthLabel
 import com.allankariuki.budgettracker.ui.monthStart
 import com.allankariuki.budgettracker.ui.theme.BT
@@ -62,6 +67,7 @@ fun HomeScreen(
     onReview: () -> Unit,
     onAdd: () -> Unit,
     onEditBudget: () -> Unit,
+    onToggleHide: () -> Unit,
     onSync: () -> Unit,
 ) {
     val c = BT.colors
@@ -72,6 +78,8 @@ fun HomeScreen(
     val week = remember(txs) { Insights.last7Days(txs) }
     val balance = remember(txs) { Insights.latestBalance(txs) }
     val pending = remember(txs) { txs.count { it.needsReview } }
+    val hide = ledger.hideAmounts
+    fun mask(s: String) = if (hide) "••••" else s
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 12.dp, bottom = contentPadding.calculateBottomPadding() + 110.dp),
@@ -95,18 +103,43 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Spent in ${monthLabel(0)}", style = MaterialTheme.typography.bodyMedium, color = c.heroMuted, modifier = Modifier.weight(1f))
                         if (balance != null) {
-                            Text("M-PESA ${formatKsh(balance)}", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
+                            Text("M-PESA ${mask(formatKsh(balance))}", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
                         }
+                        Icon(
+                            if (hide) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            if (hide) "Show amounts" else "Hide amounts",
+                            tint = c.heroMuted,
+                            modifier = Modifier.padding(start = 6.dp).clip(CircleShape).clickable(onClick = onToggleHide).padding(6.dp).size(18.dp),
+                        )
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(formatKsh(spent), style = MaterialTheme.typography.displayLarge, color = c.heroFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(mask(formatKsh(spent)), style = MaterialTheme.typography.displayLarge, color = c.heroFg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(16.dp))
-                    BudgetBar(spent, ledger.monthlyBudget, onEditBudget)
+                    BudgetBar(spent, ledger.monthlyBudget, hide, onEditBudget)
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FlowChip(Icons.Rounded.ArrowDownward, "Income", earned, c.accent, Modifier.weight(1f))
-                        FlowChip(Icons.Rounded.ArrowUpward, "Expenses", spent, c.accent2, Modifier.weight(1f))
+                        FlowChip(Icons.Rounded.ArrowDownward, "Income", mask(formatCompact(earned)), c.accent, Modifier.weight(1f))
+                        FlowChip(Icons.Rounded.ArrowUpward, "Expenses", mask(formatCompact(spent)), c.accent2, Modifier.weight(1f))
                     }
+                }
+            }
+        }
+
+        item {
+            Card {
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).background(c.surfaceAlt, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Savings, null, tint = c.ink)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Ziidi balance", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                        Text(
+                            ledger.ziidiBalanceAt.takeIf { it > 0 }?.let { "Updated ${formatDayHeader(it)}, ${formatTime(it)}" } ?: "Shows up after your next Ziidi message",
+                            style = MaterialTheme.typography.bodySmall, color = c.inkMuted,
+                        )
+                    }
+                    Text(ledger.ziidiBalance?.let { mask(formatKsh(it)) } ?: "—", style = MaterialTheme.typography.titleMedium, color = c.ink)
                 }
             }
         }
@@ -163,7 +196,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BudgetBar(spent: Double, budget: Double, onEdit: () -> Unit) {
+private fun BudgetBar(spent: Double, budget: Double, hide: Boolean, onEdit: () -> Unit) {
     val c = BT.colors
     Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onEdit)) {
         if (budget <= 0) {
@@ -182,16 +215,20 @@ private fun BudgetBar(spent: Double, budget: Double, onEdit: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Row {
             Text(
-                if (over) "Over by ${formatKsh(spent - budget)}" else "${formatKsh(budget - spent)} left",
+                when {
+                    hide -> if (over) "Over budget" else "Within budget"
+                    over -> "Over by ${formatKsh(spent - budget)}"
+                    else -> "${formatKsh(budget - spent)} left"
+                },
                 style = MaterialTheme.typography.labelMedium, color = if (over) c.expense else c.heroFg, modifier = Modifier.weight(1f),
             )
-            Text("of ${formatCompact(budget)} budget", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
+            Text(if (hide) "of •••• budget" else "of ${formatCompact(budget)} budget", style = MaterialTheme.typography.labelMedium, color = c.heroMuted)
         }
     }
 }
 
 @Composable
-private fun FlowChip(icon: ImageVector, label: String, amount: Double, tint: Color, modifier: Modifier) {
+private fun FlowChip(icon: ImageVector, label: String, amount: String, tint: Color, modifier: Modifier) {
     val c = BT.colors
     Row(
         modifier.clip(BT.tileShape).background(c.heroFg.copy(alpha = 0.08f)).padding(12.dp),
@@ -203,7 +240,7 @@ private fun FlowChip(icon: ImageVector, label: String, amount: Double, tint: Col
         Spacer(Modifier.width(10.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = c.heroMuted)
-            Text(formatCompact(amount), style = MaterialTheme.typography.titleMedium, color = c.heroFg)
+            Text(amount, style = MaterialTheme.typography.titleMedium, color = c.heroFg)
         }
     }
 }

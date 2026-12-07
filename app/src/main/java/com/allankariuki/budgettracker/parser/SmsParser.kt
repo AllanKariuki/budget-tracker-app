@@ -66,6 +66,17 @@ object SmsParser {
     )
     private val bankSenders = listOf("EQUITY", "KCB", "COOP", "CO-OP", "NCBA", "ABSA", "STANBIC", "DTB", "I&M", "IMBANK", "FAMILY", "STANCHART", "SCB", "BANK", "SIDIAN", "GTBANK", "PRIME", "HFC")
 
+    // shortcut: matched against the common "Ziidi ... balance ... Ksh" wordings, extend when a new format shows up.
+    private val ziidiBalance = Regex("""Ziidi(?: (?:MMF|Money Market Fund|account|fund)){0,2}\s+bal(?:ance)?\.?\s*(?:is|of|:)?\s*$KSH$AMT|balance\s+(?:in|on|of|for)\s+(?:your\s+)?Ziidi[^.]{0,40}?$KSH$AMT""", IC)
+
+    /** The Ziidi money-market balance a message reports, if any. Separate from [parse]: balance-only messages are not transactions. */
+    fun ziidiBalance(sender: String, body: String): Double? {
+        val s = sender.replace("-", "").replace(" ", "")
+        if (!s.contains("MPESA", ignoreCase = true) && !s.contains("ZIIDI", ignoreCase = true)) return null
+        val m = ziidiBalance.find(body.replace(Regex("""\s+"""), " ")) ?: return null
+        return m.groupValues[1].ifEmpty { m.groupValues[2] }.toAmount()
+    }
+
     fun parse(sender: String, body: String): ParsedSms? {
         val text = body.replace(Regex("""\s+"""), " ").trim()
         if (text.isEmpty()) return null
