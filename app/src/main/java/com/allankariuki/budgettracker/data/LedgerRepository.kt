@@ -29,7 +29,7 @@ class LedgerRepository(private val store: LedgerStore) {
 
     /** Parses and records a message. Returns the new transaction, or null if ignored/duplicate. */
     fun ingestSms(sender: String, body: String, timestamp: Long, persist: Boolean = true): Transaction? {
-        SmsParser.ziidiBalance(body)?.let { bal ->
+        SmsParser.ziidiBalance(sender, body)?.let { bal ->
             // Inbox import replays old messages, so only a newer message may overwrite the balance.
             if (timestamp > _state.value.ziidiBalanceAt) {
                 _state.update { s -> if (timestamp > s.ziidiBalanceAt) s.copy(ziidiBalance = bal, ziidiBalanceAt = timestamp) else s }
@@ -141,6 +141,9 @@ class LedgerRepository(private val store: LedgerStore) {
         _state.update { it.copy(hideAmounts = hide) }
         persist()
     }
+
+    /** Writes the current state now; used where the process may die right after. */
+    suspend fun flush() = saveLock.withLock { store.save(_state.value) }
 
     fun persist() {
         scope.launch {
