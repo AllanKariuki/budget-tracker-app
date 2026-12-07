@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.allankariuki.budgettracker.data.Transaction
+import com.allankariuki.budgettracker.export.ExportButton
 import com.allankariuki.budgettracker.ui.Insights
 import com.allankariuki.budgettracker.ui.components.Card
 import com.allankariuki.budgettracker.ui.components.CategoryBadge
@@ -39,6 +40,9 @@ import com.allankariuki.budgettracker.ui.formatKsh
 import com.allankariuki.budgettracker.ui.monthLabel
 import com.allankariuki.budgettracker.ui.monthStart
 import com.allankariuki.budgettracker.ui.theme.BT
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun InsightsScreen(txs: List<Transaction>, contentPadding: PaddingValues) {
@@ -51,12 +55,16 @@ fun InsightsScreen(txs: List<Transaction>, contentPadding: PaddingValues) {
     val prevSpent = remember(prev) { Insights.spent(prev) }
     val earned = remember(month) { Insights.earned(month) }
     val top = remember(month) { Insights.topCounterparties(month) }
-
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 12.dp, bottom = contentPadding.calculateBottomPadding() + 110.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Text("Insights", style = MaterialTheme.typography.displaySmall, color = c.ink) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Insights", style = MaterialTheme.typography.displaySmall, color = c.ink, modifier = Modifier.weight(1f))
+                ExportButton(month, "Statement — ${monthLabel(offset)}", "budget-" + SimpleDateFormat("yyyy-MM", Locale.US).format(Date(monthStart(offset))))
+            }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month", c.surface, c.ink, { offset-- })

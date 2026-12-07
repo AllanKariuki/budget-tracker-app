@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -173,17 +174,18 @@ fun BarChart(values: List<Double>, labels: List<String>, highlight: Int, modifie
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
         values.forEachIndexed { i, v ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Box(Modifier.weight(1f, fill = true).width(22.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.weight(1f, fill = true).fillMaxWidth(0.62f), contentAlignment = Alignment.BottomCenter) {
                     val frac = (v / max).toFloat().coerceIn(0.04f, 1f)
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight(frac)
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(topStartPercent = 50, topEndPercent = 50))
                             .background(if (i == highlight) accent else barColor),
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     labels[i], style = MaterialTheme.typography.labelSmall, color = labelColor,
+                    softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true), // wide labels may overflow narrow slots
                     fontWeight = if (i == highlight) FontWeight.Bold else FontWeight.Medium,
                 )
             }
