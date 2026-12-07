@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.allankariuki.budgettracker.data.Direction
 import com.allankariuki.budgettracker.data.Transaction
+import com.allankariuki.budgettracker.export.ExportButton
 import com.allankariuki.budgettracker.ui.Insights
 import com.allankariuki.budgettracker.ui.components.Pill
 import com.allankariuki.budgettracker.ui.components.TransactionRow
@@ -38,6 +39,9 @@ import com.allankariuki.budgettracker.ui.dayKey
 import com.allankariuki.budgettracker.ui.formatDayHeader
 import com.allankariuki.budgettracker.ui.formatKsh
 import com.allankariuki.budgettracker.ui.theme.BT
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class Filter(val label: String) { ALL("All"), OUT("Spent"), IN("Received"), REVIEW("To review") }
 
@@ -65,7 +69,13 @@ fun ActivityScreen(txs: List<Transaction>, contentPadding: PaddingValues, onOpen
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = contentPadding.calculateTopPadding() + 12.dp, bottom = contentPadding.calculateBottomPadding() + 110.dp),
     ) {
-        item { Text("Activity", style = MaterialTheme.typography.displaySmall, color = c.ink) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Activity", style = MaterialTheme.typography.displaySmall, color = c.ink, modifier = Modifier.weight(1f))
+                val q = query.trim().takeIf { it.isNotEmpty() }?.let { " · \"$it\"" } ?: ""
+                ExportButton(shown, "Activity — ${filter.label}$q", "budget-activity-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+            }
+        }
         item {
             Row(
                 Modifier.padding(top = 14.dp).fillMaxWidth().clip(BT.chipShape).background(c.surface).padding(horizontal = 16.dp, vertical = 12.dp),
