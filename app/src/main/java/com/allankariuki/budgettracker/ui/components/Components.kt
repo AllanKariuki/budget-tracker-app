@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -60,7 +61,8 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
 
 @Composable
 fun Card(modifier: Modifier = Modifier, color: Color = BT.colors.surface, content: @Composable () -> Unit) {
-    Box(modifier.clip(BT.cardShape).background(color)) { content() }
+    val c = BT.colors
+    Box(modifier.shadow(6.dp, BT.cardShape, ambientColor = c.accent.copy(alpha = 0.08f), spotColor = c.accent.copy(alpha = 0.12f)).clip(BT.cardShape).background(color)) { content() }
 }
 
 @Composable
@@ -92,7 +94,7 @@ fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
         Text(
             "$sign${formatKsh(tx.amount)}",
             style = MaterialTheme.typography.titleMedium,
-            color = if (tx.direction == Direction.IN) c.income else c.ink,
+            color = if (tx.direction == Direction.IN) c.income else c.expense,
         )
     }
 }
@@ -103,11 +105,11 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     Box(
         modifier
             .clip(BT.chipShape)
-            .background(if (selected) c.ink else c.surface)
+            .background(if (selected) c.accent else c.surface)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) c.bg else c.ink)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onAccent else c.ink)
     }
 }
 
@@ -127,15 +129,15 @@ fun CategoryPicker(
             Row(
                 Modifier
                     .clip(BT.chipShape)
-                    .background(if (isSel) c.ink else c.surfaceAlt)
-                    .then(if (cat == suggested && !isSel) Modifier.border(1.5.dp, c.ink, BT.chipShape) else Modifier)
+                    .background(if (isSel) c.accent else c.surfaceAlt)
+                    .then(if (cat == suggested && !isSel) Modifier.border(1.5.dp, c.accent, BT.chipShape) else Modifier)
                     .clickable { onPick(cat) }
                     .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryBadge(cat, size = 26.dp)
                 Spacer(Modifier.width(6.dp))
-                Text(cat.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) c.bg else c.ink)
+                Text(cat.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) c.onAccent else c.ink)
             }
         }
     }

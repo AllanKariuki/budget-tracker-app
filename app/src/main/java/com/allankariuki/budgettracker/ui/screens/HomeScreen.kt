@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -58,6 +57,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +86,6 @@ fun HomeScreen(
     onOpenTx: (Transaction) -> Unit,
     onSeeAll: () -> Unit,
     onReview: () -> Unit,
-    onAdd: () -> Unit,
     onEditBudget: () -> Unit,
     onToggleHide: () -> Unit,
     onSync: () -> Unit,
@@ -133,13 +132,11 @@ fun HomeScreen(
                 RoundIcon(themeIcon, "Theme: $themeName", c.surface, c.ink, onCycleTheme)
                 Spacer(Modifier.width(8.dp))
                 RoundIcon(Icons.Rounded.Sync, "Sync messages", c.surface, c.ink, onSync, spinning = importing)
-                Spacer(Modifier.width(8.dp))
-                RoundIcon(Icons.Rounded.Add, "Add transaction", c.accent, c.onAccent, onAdd)
             }
         }
 
         item {
-            Card(color = c.heroBg) {
+            Box(Modifier.fillMaxWidth().clip(BT.cardShape).background(Brush.linearGradient(listOf(c.heroBg, c.heroBg2)))) {
                 Column(Modifier.padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Spent in ${monthLabel(0)}", style = MaterialTheme.typography.bodyMedium, color = c.heroMuted, modifier = Modifier.weight(1f))
@@ -159,8 +156,8 @@ fun HomeScreen(
                     BudgetBar(spent, ledger.monthlyBudget, hide, onEditBudget)
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FlowChip(Icons.Rounded.ArrowDownward, "Income", mask(formatCompact(earned)), c.accent, Modifier.weight(1f))
-                        FlowChip(Icons.Rounded.ArrowUpward, "Expenses", mask(formatCompact(spent)), c.accent2, Modifier.weight(1f))
+                        FlowChip(Icons.Rounded.ArrowDownward, "Income", mask(formatCompact(earned)), Modifier.weight(1f))
+                        FlowChip(Icons.Rounded.ArrowUpward, "Expenses", mask(formatCompact(spent)), Modifier.weight(1f))
                     }
                 }
             }
@@ -191,15 +188,15 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().clip(BT.cardShape).background(c.accent2).clickable(onClick = onReview).padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(40.dp).background(Color(0x22111210), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF111210))
+                    Box(Modifier.size(40.dp).background(c.ink.copy(alpha = 0.13f), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = c.ink)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (pending == 1) "1 transaction to label" else "$pending transactions to label", style = MaterialTheme.typography.titleMedium, color = Color(0xFF111210))
-                        Text("Help the app learn — takes a few seconds", style = MaterialTheme.typography.bodySmall, color = Color(0xCC111210))
+                        Text(if (pending == 1) "1 transaction to label" else "$pending transactions to label", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                        Text("Help the app learn — takes a few seconds", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                     }
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color(0xFF111210))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = c.ink)
                 }
             }
         }
@@ -219,11 +216,11 @@ fun HomeScreen(
                         ChartRange.entries.forEach { r ->
                             val sel = r == range
                             Box(
-                                Modifier.weight(1f).clip(BT.chipShape).background(if (sel) c.ink else Color.Transparent)
+                                Modifier.weight(1f).clip(BT.chipShape).background(if (sel) c.accent else Color.Transparent)
                                     .clickable { if (r == ChartRange.CUSTOM) picking = true else { range = r; offset = 0 } }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { Text(r.label, style = MaterialTheme.typography.labelMedium, color = if (sel) c.surface else c.inkMuted, maxLines = 1) }
+                            ) { Text(r.label, style = MaterialTheme.typography.labelMedium, color = if (sel) c.onAccent else c.inkMuted, maxLines = 1) }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -243,7 +240,7 @@ fun HomeScreen(
                     BarChart(
                         values = series.values, labels = series.labels, highlight = series.highlight,
                         modifier = Modifier.fillMaxWidth().height(150.dp),
-                        barColor = c.surfaceAlt, accent = c.ink, labelColor = c.inkMuted,
+                        barColor = c.surfaceAlt, accent = c.accent, labelColor = c.inkMuted,
                     )
                 }
             }
@@ -310,7 +307,7 @@ private fun BudgetBar(spent: Double, budget: Double, hide: Boolean, onEdit: () -
         val frac = (spent / budget).toFloat().coerceIn(0f, 1f)
         val over = spent > budget
         Box(Modifier.fillMaxWidth().height(10.dp).clip(BT.chipShape).background(c.heroMuted.copy(alpha = 0.3f))) {
-            Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(BT.chipShape).background(if (over) c.expense else c.accent))
+            Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(BT.chipShape).background(if (over) c.expense else c.heroFg))
         }
         Spacer(Modifier.height(8.dp))
         Row {
@@ -328,14 +325,14 @@ private fun BudgetBar(spent: Double, budget: Double, hide: Boolean, onEdit: () -
 }
 
 @Composable
-private fun FlowChip(icon: ImageVector, label: String, amount: String, tint: Color, modifier: Modifier) {
+private fun FlowChip(icon: ImageVector, label: String, amount: String, modifier: Modifier) {
     val c = BT.colors
     Row(
         modifier.clip(BT.tileShape).background(c.heroFg.copy(alpha = 0.08f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color(0xFF111210), modifier = Modifier.size(16.dp))
+        Box(Modifier.size(32.dp).background(c.heroFg, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.heroBg, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column {
