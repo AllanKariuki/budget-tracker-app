@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - Home "This week" card replaced by the range spending chart.
+- New blue look: blue gradient summary card, pale blue background, white bottom bar with a centre add button, blue highlights and red expense amounts; dark mode updated to match.
 
 ### Fixed
 - Hiding amounts now also hides the monthly budget figure.

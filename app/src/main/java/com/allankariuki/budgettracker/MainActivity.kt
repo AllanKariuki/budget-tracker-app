@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -32,8 +34,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PieChart
@@ -188,7 +192,6 @@ private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> U
                     ledger, importing, pad, open,
                     onSeeAll = { nav.navigateTab(Tab.ACTIVITY.route) },
                     onReview = { nav.navigateTab(Tab.REVIEW.route) },
-                    onAdd = { showAdd = true },
                     onEditBudget = { showBudget = true },
                     onToggleHide = vm::toggleHideAmounts,
                     themeMode = themeMode,
@@ -210,7 +213,7 @@ private fun App(vm: MainViewModel, deepLink: String?, onDeepLinkHandled: () -> U
             }
         }
 
-        BottomBar(nav, pendingCount = pending.size, modifier = Modifier.align(Alignment.BottomCenter))
+        BottomBar(nav, pendingCount = pending.size, onAdd = { showAdd = true }, modifier = Modifier.align(Alignment.BottomCenter))
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp))
     }
 
@@ -239,48 +242,45 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
-/** Floating pill navigation; the active tab expands to show its label on an accent capsule. */
+/** Full-width white bar with icon tabs and a raised centre "+" button that opens the add sheet. */
 @Composable
-private fun BottomBar(nav: NavHostController, pendingCount: Int, modifier: Modifier) {
+private fun BottomBar(nav: NavHostController, pendingCount: Int, onAdd: () -> Unit, modifier: Modifier) {
     val c = BT.colors
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
-    Row(
-        modifier
-            .navigationBarsPadding()
-            .padding(bottom = 14.dp)
-            .shadow(18.dp, CircleShape)
-            .clip(CircleShape)
-            .background(c.navBg)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Tab.entries.forEach { tab ->
-            val selected = current == tab.route
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (selected) c.accent else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { nav.navigateTab(tab.route) }
-                    .padding(horizontal = if (selected) 18.dp else 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box {
-                    Icon(tab.icon, tab.label, tint = if (selected) c.onAccent else c.navFg, modifier = Modifier.size(22.dp))
-                    if (tab == Tab.REVIEW && pendingCount > 0) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(16.dp).background(c.expense, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(if (pendingCount > 9) "9+" else "$pendingCount", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
+    val barShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    @Composable
+    fun RowScope.TabItem(tab: Tab) {
+        val selected = current == tab.route
+        Box(Modifier.weight(1f).clip(CircleShape).clickable { nav.navigateTab(tab.route) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Box {
+                Icon(tab.icon, tab.label, tint = if (selected) c.accent else c.navFg, modifier = Modifier.size(24.dp))
+                if (tab == Tab.REVIEW && pendingCount > 0) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(16.dp).background(c.expense, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (pendingCount > 9) "9+" else "$pendingCount", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-                if (selected) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(tab.label, style = MaterialTheme.typography.labelLarge, color = c.onAccent)
                 }
             }
         }
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .shadow(16.dp, barShape, clip = false)
+            .background(c.navBg, barShape)
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tab.entries.take(2).forEach { TabItem(it) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.offset(y = (-24).dp).shadow(10.dp, CircleShape).size(60.dp).clip(CircleShape).background(c.accent).clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Add, "Add transaction", tint = c.onAccent, modifier = Modifier.size(30.dp)) }
+        }
+        Tab.entries.drop(2).forEach { TabItem(it) }
     }
 }

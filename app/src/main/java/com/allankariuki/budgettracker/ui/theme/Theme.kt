@@ -29,6 +29,7 @@ data class BudgetColors(
     val ink: Color,
     val inkMuted: Color,
     val heroBg: Color,
+    val heroBg2: Color,
     val heroFg: Color,
     val heroMuted: Color,
     val accent: Color,
@@ -42,47 +43,46 @@ data class BudgetColors(
     val divider: Color,
 )
 
-private val Lime = Color(0xFFC6F24E)
-private val Ink = Color(0xFF111210)
-
 private val LightTokens = BudgetColors(
-    bg = Color(0xFFF3F4EF),
+    bg = Color(0xFFF4F6FC),
     surface = Color(0xFFFFFFFF),
-    surfaceAlt = Color(0xFFE9EBE3),
-    ink = Ink,
-    inkMuted = Color(0xFF6E7168),
-    heroBg = Ink,
-    heroFg = Color(0xFFF7F8F3),
-    heroMuted = Color(0xFF9EA197),
-    accent = Lime,
-    onAccent = Ink,
-    accent2 = Color(0xFFBDB2F7),
-    income = Color(0xFF1F9D63),
-    expense = Color(0xFFE5533D),
+    surfaceAlt = Color(0xFFEBEFF8),
+    ink = Color(0xFF0E1A3B),
+    inkMuted = Color(0xFF8A92A6),
+    heroBg = Color(0xFF4F7CF6),
+    heroBg2 = Color(0xFF8EC5E8),
+    heroFg = Color(0xFFFFFFFF),
+    heroMuted = Color(0xFFE3ECFF),
+    accent = Color(0xFF4F7CF6),
+    onAccent = Color(0xFFFFFFFF),
+    accent2 = Color(0xFFDCE6FF),
+    income = Color(0xFF22A06B),
+    expense = Color(0xFFE5484D),
     warning = Color(0xFFF2A93B),
-    navBg = Ink,
-    navFg = Color(0xFF9EA197),
-    divider = Color(0xFFE2E4DC),
+    navBg = Color(0xFFFFFFFF),
+    navFg = Color(0xFFA3AAB9),
+    divider = Color(0xFFE4E8F2),
 )
 
 private val DarkTokens = BudgetColors(
-    bg = Color(0xFF0E0F0D),
-    surface = Color(0xFF1A1B18),
-    surfaceAlt = Color(0xFF262822),
-    ink = Color(0xFFF3F4EF),
-    inkMuted = Color(0xFF9A9D93),
-    heroBg = Lime,
-    heroFg = Ink,
-    heroMuted = Color(0xFF4C5A22),
-    accent = Lime,
-    onAccent = Ink,
-    accent2 = Color(0xFFA99BF2),
+    bg = Color(0xFF0B1020),
+    surface = Color(0xFF151B2E),
+    surfaceAlt = Color(0xFF1F2740),
+    ink = Color(0xFFEEF2FF),
+    inkMuted = Color(0xFF8E97B0),
+    heroBg = Color(0xFF3D63D8),
+    heroBg2 = Color(0xFF5C9CC9),
+    heroFg = Color(0xFFFFFFFF),
+    heroMuted = Color(0xFFD6E2FF),
+    accent = Color(0xFF6B92FF),
+    onAccent = Color(0xFFFFFFFF),
+    accent2 = Color(0xFF2A3760),
     income = Color(0xFF4FD08F),
-    expense = Color(0xFFFF7A66),
+    expense = Color(0xFFFF6B6F),
     warning = Color(0xFFF7B955),
-    navBg = Color(0xFF1F211C),
-    navFg = Color(0xFF8D9086),
-    divider = Color(0xFF2A2C26),
+    navBg = Color(0xFF151B2E),
+    navFg = Color(0xFF6F7894),
+    divider = Color(0xFF232B44),
 )
 
 val LocalBudgetColors = staticCompositionLocalOf { LightTokens }
@@ -116,7 +116,7 @@ fun BudgetTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -
     val scheme = if (dark) {
         darkColorScheme(primary = t.accent, onPrimary = t.onAccent, background = t.bg, surface = t.surface, onSurface = t.ink, onBackground = t.ink, surfaceVariant = t.surfaceAlt, secondary = t.accent2)
     } else {
-        lightColorScheme(primary = t.ink, onPrimary = t.bg, background = t.bg, surface = t.surface, onSurface = t.ink, onBackground = t.ink, surfaceVariant = t.surfaceAlt, secondary = t.accent2)
+        lightColorScheme(primary = t.accent, onPrimary = t.onAccent, background = t.bg, surface = t.surface, onSurface = t.ink, onBackground = t.ink, surfaceVariant = t.surfaceAlt, secondary = t.accent2)
     }
     CompositionLocalProvider(LocalBudgetColors provides t) {
         MaterialTheme(

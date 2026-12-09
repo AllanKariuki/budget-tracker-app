@@ -1,5 +1,5 @@
 <resources>
-    <color name="bg">#F3F4EF</color>
-    <color name="ink">#111210</color>
-    <color name="lime">#C6F24E</color>
+    <color name="bg">#F4F6FC</color>
+    <color name="ink">#0E1A3B</color>
+    <color name="accent">#4F7CF6</color>
 </resources>
